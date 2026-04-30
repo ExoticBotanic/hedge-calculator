@@ -533,86 +533,361 @@ window.addEventListener('DOMContentLoaded', function () {
 
   var FT = 0.3048;
 
+  // Store all measurements internally in metres. Convert only when displaying values.
   var state = {
     unit: 'm',
-    length: 10,
-    height: 1.8,
-    spacing: 0,
+    lengthM: 10,
+    heightM: 1.8,
+    spacingM: 0,
+    spacingIsRecommended: true,
     price: null
   };
 
-  function recSpacing(h) {
-    return Math.max(0.15, h * 0.33);
+  function recSpacing(heightM) {
+    var multiplier = 0.33;
+    if (heightM < 0.6) multiplier = 0.28;
+    else if (heightM < 1.2) multiplier = 0.31;
+    else if (heightM < 2.2) multiplier = 0.34;
+    else multiplier = 0.37;
+    return clamp(Math.max(0.15, heightM * multiplier), 0.1, 20);
   }
 
-  function toUI(v) { return state.unit === 'm' ? v : v / FT; }
-  function toM(v) { return state.unit === 'm' ? v : v * FT; }
+  function toUI(metres) {
+    return state.unit === 'm' ? metres : metres / FT;
+  }
+
+  function fromUI(value) {
+    return state.unit === 'm' ? value : value * FT;
+  }
+
+  function unitLabel() {
+    return state.unit === 'm' ? 'm' : 'ft';
+  }
 
   function clamp(v, min, max) {
     return Math.min(Math.max(v, min), max);
   }
 
+  function round(v, d) {
+    d = d || 2;
+    return Number(v.toFixed(d));
+  }
+
+  function money(v) {
+    return new Intl.NumberFormat('en-AU', {
+      style: 'currency',
+      currency: 'AUD'
+    }).format(v);
+  }
+
+  function fmt(metres) {
+    return round(toUI(metres), 2) + ' ' + unitLabel();
+  }
+
   var el = {
-    length: document.querySelector('.ebhc5-length'),
-    height: document.querySelector('.ebhc5-height'),
-    heightNum: document.querySelector('.ebhc5-height-num'),
-    spacing: document.querySelector('.ebhc5-spacing'),
-    price: document.querySelector('.ebhc5-price'),
-    plants: document.querySelector('.ebhc5-plants-out'),
-    total: document.querySelector('.ebhc5-total-out'),
-    units: document.querySelectorAll('[data-eb-unit]')
+    length: root.querySelector('.ebhc5-length'),
+    height: root.querySelector('.ebhc5-height'),
+    heightNum: root.querySelector('.ebhc5-height-num'),
+    spacing: root.querySelector('.ebhc5-spacing'),
+    price: root.querySelector('.ebhc5-price'),
+    plants: root.querySelector('.ebhc5-plants-out'),
+    plantSub: root.querySelector('.ebhc5-plant-sub'),
+    spacingOut: root.querySelector('.ebhc5-spacing-out'),
+    spacingMode: root.querySelector('.ebhc5-spacing-mode'),
+    spacingHint: root.querySelector('.ebhc5-spacing-hint'),
+    total: root.querySelector('.ebhc5-total-out'),
+    unitLabels: root.querySelectorAll('.ebhc5-unit-label'),
+    units: root.querySelectorAll('[data-eb-unit]'),
+    resetSpacing: root.querySelector('.ebhc5-reset-spacing'),
+    reset: root.querySelector('.ebhc5-reset'),
+    copy: root.querySelector('.ebhc5-copy'),
+    tip: root.querySelector('.ebhc5-tip'),
+    row: root.querySelector('.ebhc5-row'),
+    ticks: root.querySelector('.ebhc5-ticks'),
+    vizLabel: root.querySelector('.ebhc5-viz-label')
   };
 
+  if (!el.length || !el.height || !el.heightNum || !el.spacing || !el.plants) return;
+
+  function plantCount() {
+    return Math.max(1, Math.ceil(Math.max(0.1, state.lengthM) / Math.max(0.1, state.spacingM)) + 1);
+  }
+
+  function applyUnitAttributes() {
+    for (var i = 0; i < el.unitLabels.length; i++) {
+      el.unitLabels[i].textContent = unitLabel();
+    }
+
+    el.length.min = round(toUI(0.1), 4);
+    el.length.max = round(toUI(1000), 2);
+    el.length.step = round(toUI(0.1), 4);
+
+    el.height.min = round(toUI(0.3), 4);
+    el.height.max = round(toUI(10), 2);
+    el.height.step = round(toUI(0.1), 4);
+    el.heightNum.min = el.height.min;
+    el.heightNum.max = el.height.max;
+    el.heightNum.step = el.height.step;
+
+    el.spacing.min = round(toUI(0.1), 4);
+    el.spacing.max = round(toUI(20), 2);
+    el.spacing.step = round(toUI(0.05), 4);
+
+    el.price.min = 0;
+    el.price.max = 1000;
+    el.price.step = 0.01;
+  }
+
+  function renderInputs() {
+    el.length.value = round(toUI(state.lengthM), 2);
+    el.height.value = round(toUI(state.heightM), 2);
+    el.heightNum.value = round(toUI(state.heightM), 2);
+    el.spacing.value = round(toUI(state.spacingM), 2);
+  }
+
+  function setActiveUnitButton() {
+    for (var i = 0; i < el.units.length; i++) {
+      var active = el.units[i].getAttribute('data-eb-unit') === state.unit;
+      if (active) el.units[i].classList.add('active');
+      else el.units[i].classList.remove('active');
+      el.units[i].setAttribute('aria-pressed', active ? 'true' : 'false');
+    }
+  }
+
+  function spacingTip() {
+    if (!el.tip) return;
+    var r = recSpacing(state.heightM);
+    var s = state.spacingM;
+    var status = 'This is a balanced spacing for a good-looking hedge without overplanting.';
+
+    if (s < r * 0.85) {
+      status = 'This is on the tighter side, which helps the hedge knit together faster but uses more plants.';
+    } else if (s > r * 1.2) {
+      status = 'This is a wider spacing, which saves on plants but may take longer to fill in.';
+    }
+
+    var heightTip = 'For privacy-style hedges, balanced spacing plus regular tip pruning helps fill gaps.';
+    if (state.heightM < 0.6) heightTip = 'For low borders, keep spacing fairly tight and tip-prune early for a crisp, full edge.';
+    else if (state.heightM < 1.2) heightTip = 'For knee-height hedges, closer spacing usually gives a denser finish sooner.';
+    else if (state.heightM >= 2.2) heightTip = 'For tall screens or windbreaks, avoid spacing too wide unless the plant naturally grows broad and dense.';
+
+    el.tip.innerHTML = '<strong>Spacing tip:</strong> ' + status + ' ' + heightTip;
+  }
+
+  function clearNode(node) {
+    if (!node) return;
+    while (node.firstChild) node.removeChild(node.firstChild);
+  }
+
+  function svg(type, attrs) {
+    var node = document.createElementNS('http://www.w3.org/2000/svg', type);
+    for (var key in attrs) {
+      if (Object.prototype.hasOwnProperty.call(attrs, key)) node.setAttribute(key, attrs[key]);
+    }
+    return node;
+  }
+
+  function drawPlant(x, y, scale, index) {
+    var g = svg('g', { transform: 'translate(' + x + ' ' + y + ') scale(' + scale + ')' });
+    g.appendChild(svg('path', {
+      d: 'M -2 28 C -1 8 1 -3 2 -22',
+      stroke: '#8d6234',
+      'stroke-width': '5',
+      'stroke-linecap': 'round',
+      fill: 'none'
+    }));
+
+    var blobs = [
+      [-14, -14, 17, '#66c887'],
+      [0, -26, 20, '#b7f0c8'],
+      [16, -13, 17, '#72d497'],
+      [-5, -4, 22, '#66c887'],
+      [10, -1, 16, '#b7f0c8']
+    ];
+
+    for (var i = 0; i < blobs.length; i++) {
+      g.appendChild(svg('circle', {
+        cx: blobs[i][0],
+        cy: blobs[i][1],
+        r: blobs[i][2],
+        fill: blobs[i][3],
+        opacity: i % 2 ? '.86' : '.96'
+      }));
+    }
+
+    var t = svg('text', {
+      x: '0',
+      y: '54',
+      'text-anchor': 'middle',
+      fill: 'rgba(243,251,245,.68)',
+      'font-size': '11',
+      'font-weight': '800'
+    });
+    t.textContent = index;
+    g.appendChild(t);
+    return g;
+  }
+
+  function drawVisual() {
+    if (!el.row || !el.ticks || !el.vizLabel) return;
+    clearNode(el.row);
+    clearNode(el.ticks);
+
+    var lengthM = Math.max(0.1, state.lengthM);
+    var spacingM = Math.max(0.1, state.spacingM);
+    var total = plantCount();
+    var x1 = 70;
+    var x2 = 790;
+    var px = (x2 - x1) / lengthM;
+    var visiblePlants = Math.min(36, Math.max(1, Math.floor(lengthM / spacingM) + 1));
+    var tickM = state.unit === 'm' ? 1 : 3 * FT;
+
+    for (var m = 0; m <= lengthM + 0.0001; m += tickM) {
+      var tx = x1 + m * px;
+      if (tx > x2) break;
+      el.ticks.appendChild(svg('line', {
+        x1: tx,
+        x2: tx,
+        y1: 253,
+        y2: 267,
+        stroke: 'rgba(255,255,255,.22)',
+        'stroke-width': '2'
+      }));
+    }
+
+    for (var i = 0; i < visiblePlants; i++) {
+      var x = Math.min(x2, x1 + (i * spacingM) * px);
+      var scale = Math.max(0.72, Math.min(1.08, state.heightM / 1.8));
+      el.row.appendChild(drawPlant(x, 205 + (i % 2) * 5, scale, i + 1));
+      if (x >= x2) break;
+    }
+
+    el.vizLabel.textContent = total > 36
+      ? 'Preview capped for display • ' + total + ' plants total'
+      : 'Preview • ' + total + ' plants total';
+  }
+
   function update() {
-    var spacing = state.spacing || recSpacing(state.height);
-    var count = Math.ceil(state.length / spacing) + 1;
+    var count = plantCount();
+    var total = state.price === null ? null : count * state.price;
+    var recommended = recSpacing(state.heightM);
 
-    el.plants.innerText = count;
-    el.total.innerText = state.price ? "$" + (count * state.price).toFixed(2) : "";
+    el.plants.innerText = count + ' plants needed';
+    if (el.plantSub) el.plantSub.innerText = 'For ' + fmt(state.lengthM) + ' of hedge at ' + fmt(state.spacingM) + ' spacing';
+    if (el.spacingOut) el.spacingOut.innerText = fmt(state.spacingM);
+    if (el.spacingMode) el.spacingMode.innerText = state.spacingIsRecommended ? 'Recommended: ' + fmt(recommended) : 'Custom spacing • recommended ' + fmt(recommended);
+    if (el.spacingHint) el.spacingHint.innerText = 'Recommended spacing for this height is ' + fmt(recommended) + '. You can still enter your own spacing.';
+    el.total.innerText = total === null ? '—' : money(total);
 
-    el.spacing.value = toUI(spacing).toFixed(2);
+    spacingTip();
+    drawVisual();
+  }
+
+  function toast(msg) {
+    var old = document.querySelector('.ebhc5-toast');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    var n = document.createElement('div');
+    n.className = 'ebhc5-toast';
+    n.textContent = msg;
+    document.body.appendChild(n);
+    setTimeout(function () {
+      if (n && n.parentNode) n.parentNode.removeChild(n);
+    }, 1800);
   }
 
   el.length.addEventListener('input', function () {
-    state.length = clamp(toM(this.value), 0.1, 1000);
+    state.lengthM = clamp(fromUI(num(this.value, 0.1)), 0.1, 1000);
+    this.value = round(toUI(state.lengthM), 2);
     update();
   });
 
   el.height.addEventListener('input', function () {
-    state.height = clamp(toM(this.value), 0.3, 10);
-    el.heightNum.value = this.value;
-    state.spacing = recSpacing(state.height);
+    state.heightM = clamp(fromUI(num(this.value, 0.3)), 0.3, 10);
+    if (state.spacingIsRecommended) state.spacingM = recSpacing(state.heightM);
+    renderInputs();
     update();
   });
 
   el.heightNum.addEventListener('input', function () {
-    state.height = clamp(toM(this.value), 0.3, 10);
-    el.height.value = this.value;
-    state.spacing = recSpacing(state.height);
+    state.heightM = clamp(fromUI(num(this.value, 0.3)), 0.3, 10);
+    if (state.spacingIsRecommended) state.spacingM = recSpacing(state.heightM);
+    renderInputs();
     update();
   });
 
   el.spacing.addEventListener('input', function () {
-    state.spacing = clamp(toM(this.value), 0.1, 20);
+    state.spacingM = clamp(fromUI(num(this.value, 0.1)), 0.1, 20);
+    this.value = round(toUI(state.spacingM), 2);
+    state.spacingIsRecommended = Math.abs(state.spacingM - recSpacing(state.heightM)) < 0.01;
     update();
   });
 
   el.price.addEventListener('input', function () {
     var p = parseFloat(this.value);
     state.price = isNaN(p) ? null : clamp(p, 0, 1000);
+    if (state.price !== null) this.value = round(state.price, 2);
     update();
   });
 
-  el.units.forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      state.unit = this.dataset.ebUnit;
+  for (var i = 0; i < el.units.length; i++) {
+    el.units[i].addEventListener('click', function () {
+      state.unit = this.getAttribute('data-eb-unit');
+      setActiveUnitButton();
+      applyUnitAttributes();
+      renderInputs();
       update();
     });
-  });
+  }
 
-  state.spacing = recSpacing(state.height);
+  if (el.resetSpacing) {
+    el.resetSpacing.addEventListener('click', function () {
+      state.spacingM = recSpacing(state.heightM);
+      state.spacingIsRecommended = true;
+      renderInputs();
+      update();
+    });
+  }
+
+  if (el.reset) {
+    el.reset.addEventListener('click', function () {
+      state.unit = 'm';
+      state.lengthM = 10;
+      state.heightM = 1.8;
+      state.spacingM = recSpacing(state.heightM);
+      state.spacingIsRecommended = true;
+      state.price = null;
+      el.price.value = '';
+      setActiveUnitButton();
+      applyUnitAttributes();
+      renderInputs();
+      update();
+    });
+  }
+
+  if (el.copy) {
+    el.copy.addEventListener('click', function () {
+      var c = plantCount();
+      var text = 'Hedge spacing estimate\n' +
+        'Hedge length: ' + fmt(state.lengthM) + '\n' +
+        'Desired hedge height: ' + fmt(state.heightM) + '\n' +
+        'Spacing between plants: ' + fmt(state.spacingM) + '\n' +
+        'Plants needed: ' + c + '\n' +
+        'Price per plant: ' + (state.price === null ? '—' : money(state.price)) + '\n' +
+        'Estimated total: ' + (state.price === null ? '—' : money(c * state.price));
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () { toast('Result copied'); }).catch(function () { toast('Copy not available'); });
+      } else {
+        toast('Copy not available');
+      }
+    });
+  }
+
+  state.spacingM = recSpacing(state.heightM);
+  setActiveUnitButton();
+  applyUnitAttributes();
+  renderInputs();
   update();
-
 });
 </script>
 </div>
