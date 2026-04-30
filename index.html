@@ -1,0 +1,752 @@
+<!-- Exotic Botanic – Premium Hedge Spacing Calculator v5 (stable logic + polished UI) -->
+<div id="eb-hedge-calculator-v5" class="ebhc5">
+  <style>
+    #eb-hedge-calculator-v5.ebhc5 {
+      --bg: #07110c;
+      --card: rgba(255, 255, 255, 0.08);
+      --card2: rgba(255, 255, 255, 0.12);
+      --border: rgba(255, 255, 255, 0.14);
+      --text: #f3fbf5;
+      --muted: #b8ccbf;
+      --green: #72d497;
+      --green2: #b7f0c8;
+      --gold: #ffd166;
+      --deep: #102319;
+      --shadow: 0 24px 70px rgba(0, 0, 0, 0.32);
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 24px;
+      color: var(--text);
+      font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    }
+
+    #eb-hedge-calculator-v5 * { box-sizing: border-box; }
+
+    .ebhc5-wrap {
+      overflow: hidden;
+      position: relative;
+      border-radius: 32px;
+      background:
+        radial-gradient(circle at 10% 10%, rgba(183, 240, 200, .22), transparent 30%),
+        radial-gradient(circle at 90% 0%, rgba(114, 212, 151, .18), transparent 35%),
+        linear-gradient(145deg, #08150f, #102319 52%, #07110c);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+    }
+
+    .ebhc5-wrap:before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px);
+      background-size: 38px 38px;
+      opacity: .45;
+      pointer-events: none;
+    }
+
+    .ebhc5-inner {
+      position: relative;
+      z-index: 1;
+      padding: clamp(20px, 4vw, 40px);
+    }
+
+    .ebhc5-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(320px, .95fr);
+      gap: clamp(20px, 4vw, 38px);
+      align-items: start;
+    }
+
+    .ebhc5-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 12px;
+      border-radius: 999px;
+      background: rgba(183,240,200,.13);
+      border: 1px solid rgba(183,240,200,.22);
+      color: var(--green2);
+      font-size: 13px;
+      font-weight: 850;
+      margin-bottom: 16px;
+    }
+
+    .ebhc5 h2 {
+      margin: 0;
+      font-size: clamp(30px, 5vw, 54px);
+      line-height: .98;
+      letter-spacing: -.05em;
+    }
+
+    .ebhc5-lede {
+      margin: 16px 0 0;
+      color: var(--muted);
+      font-size: clamp(15px, 2vw, 18px);
+      line-height: 1.55;
+      max-width: 660px;
+    }
+
+    .ebhc5-form {
+      display: grid;
+      gap: 16px;
+      margin-top: 24px;
+    }
+
+    .ebhc5-field,
+    .ebhc5-results {
+      background: linear-gradient(180deg, rgba(255,255,255,.11), rgba(255,255,255,.065));
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 18px;
+      box-shadow: 0 16px 48px rgba(0,0,0,.18);
+    }
+
+    .ebhc5-field {
+      background: rgba(7,17,12,.58);
+      transition: border .2s ease, background .2s ease, transform .2s ease;
+    }
+
+    .ebhc5-field:focus-within {
+      border-color: rgba(183,240,200,.62);
+      background: rgba(7,17,12,.75);
+      transform: translateY(-1px);
+    }
+
+    .ebhc5-label-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .ebhc5 label,
+    .ebhc5-label {
+      display: block;
+      color: #dcefe3;
+      font-size: 14px;
+      font-weight: 850;
+      letter-spacing: -.01em;
+    }
+
+    .ebhc5-chip {
+      border-radius: 999px;
+      padding: 7px 10px;
+      background: rgba(255,255,255,.08);
+      border: 1px solid rgba(255,255,255,.1);
+      color: var(--muted);
+      font-weight: 850;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .ebhc5-hint {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.45;
+      margin-top: 8px;
+    }
+
+    .ebhc5-input-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .ebhc5-unit,
+    .ebhc5-prefix {
+      flex: 0 0 auto;
+      min-width: 50px;
+      text-align: center;
+      border-radius: 14px;
+      padding: 11px 10px;
+      background: rgba(183,240,200,.11);
+      border: 1px solid rgba(183,240,200,.18);
+      color: var(--green2);
+      font-weight: 950;
+      font-size: 13px;
+    }
+
+    .ebhc5 input[type="number"] {
+      width: 100%;
+      border: 0;
+      outline: 0;
+      background: rgba(255,255,255,.08);
+      color: var(--text);
+      border-radius: 16px;
+      padding: 13px 14px;
+      font-size: 18px;
+      font-weight: 850;
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.08);
+    }
+
+    .ebhc5 input[type="number"]::placeholder { color: rgba(243,251,245,.38); }
+
+    .ebhc5-range-row {
+      display: grid;
+      grid-template-columns: 1fr 145px;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .ebhc5 input[type="range"] {
+      width: 100%;
+      -webkit-appearance: none;
+      appearance: none;
+      height: 12px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--green), var(--green2));
+      outline: none;
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.16), 0 8px 24px rgba(114,212,151,.18);
+    }
+
+    .ebhc5 input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: #fff;
+      border: 4px solid #1a5533;
+      box-shadow: 0 8px 24px rgba(0,0,0,.28);
+      cursor: pointer;
+    }
+
+    .ebhc5 input[type="range"]::-moz-range-thumb {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #fff;
+      border: 4px solid #1a5533;
+      cursor: pointer;
+    }
+
+    .ebhc5-top-row,
+    .ebhc5-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .ebhc5-unit-toggle {
+      display: inline-flex;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 16px;
+      background: rgba(255,255,255,.08);
+      border: 1px solid rgba(255,255,255,.1);
+    }
+
+    .ebhc5-unit-toggle button,
+    .ebhc5-btn-small,
+    .ebhc5-btn {
+      appearance: none;
+      border: 0;
+      cursor: pointer;
+      border-radius: 12px;
+      padding: 9px 12px;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 850;
+      font-size: 13px;
+      line-height: 1.2;
+      font-family: inherit;
+    }
+
+    .ebhc5-unit-toggle button.active {
+      background: var(--green);
+      color: #062515;
+      box-shadow: 0 10px 20px rgba(114,212,151,.22);
+    }
+
+    .ebhc5-btn-small {
+      background: rgba(183,240,200,.12);
+      color: var(--green2);
+      border: 1px solid rgba(183,240,200,.18);
+    }
+
+    .ebhc5-results {
+      position: sticky;
+      top: 16px;
+    }
+
+    .ebhc5-result-grid {
+      display: grid;
+      gap: 14px;
+    }
+
+    .ebhc5-card {
+      border-radius: 24px;
+      padding: 18px;
+      background: linear-gradient(135deg, rgba(183,240,200,.14), rgba(255,255,255,.07));
+      border: 1px solid rgba(183,240,200,.18);
+    }
+
+    .ebhc5-card.primary {
+      background: linear-gradient(135deg, rgba(114,212,151,.30), rgba(183,240,200,.08));
+      border-color: rgba(183,240,200,.34);
+    }
+
+    .ebhc5-result-title {
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 950;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      margin-bottom: 6px;
+    }
+
+    .ebhc5-result-value {
+      font-size: clamp(32px, 5vw, 50px);
+      line-height: 1;
+      font-weight: 950;
+      letter-spacing: -.045em;
+    }
+
+    .ebhc5-result-value.small { font-size: 30px; }
+
+    .ebhc5-result-sub {
+      color: var(--muted);
+      font-size: 14px;
+      margin-top: 8px;
+      line-height: 1.45;
+    }
+
+    .ebhc5-mini-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    .ebhc5-visual {
+      margin-top: 18px;
+      border-radius: 26px;
+      overflow: hidden;
+      border: 1px solid rgba(255,255,255,.11);
+      background: rgba(0,0,0,.18);
+    }
+
+    .ebhc5-visual svg { width: 100%; height: auto; display: block; }
+
+    .ebhc5-tip {
+      margin-top: 14px;
+      padding: 16px;
+      border-radius: 22px;
+      background: rgba(255,209,102,.1);
+      border: 1px solid rgba(255,209,102,.22);
+      color: #ffe6a6;
+      line-height: 1.5;
+      font-size: 14px;
+    }
+
+    .ebhc5-tip strong { color: #fff5ce; }
+
+    .ebhc5-actions { margin-top: 14px; }
+
+    .ebhc5-btn {
+      border-radius: 16px;
+      padding: 13px 16px;
+      font-weight: 950;
+      background: var(--green);
+      color: #062515;
+      box-shadow: 0 14px 32px rgba(114,212,151,.22);
+    }
+
+    .ebhc5-btn.secondary {
+      background: rgba(255,255,255,.09);
+      color: var(--text);
+      box-shadow: none;
+      border: 1px solid rgba(255,255,255,.12);
+    }
+
+    .ebhc5-disclaimer {
+      margin-top: 18px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.55;
+    }
+
+    .ebhc5-toast {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      z-index: 999999;
+      border-radius: 16px;
+      background: #102319;
+      border: 1px solid rgba(183,240,200,.24);
+      color: #f3fbf5;
+      padding: 12px 14px;
+      box-shadow: 0 20px 50px rgba(0,0,0,.32);
+      font-weight: 800;
+    }
+
+    @media(max-width: 860px) {
+      #eb-hedge-calculator-v5.ebhc5 { padding: 14px; }
+      .ebhc5-inner { padding: 18px; }
+      .ebhc5-grid { grid-template-columns: 1fr; }
+      .ebhc5-range-row { grid-template-columns: 1fr; }
+      .ebhc5-mini-grid { grid-template-columns: 1fr; }
+      .ebhc5-results { position: static; }
+    }
+  </style>
+
+  <div class="ebhc5-wrap">
+    <div class="ebhc5-inner">
+      <div class="ebhc5-grid">
+        <section>
+          <div class="ebhc5-badge">🌿 Hedge planner</div>
+          <h2>Work out your hedge plants in seconds.</h2>
+          <p class="ebhc5-lede">Enter your hedge length, choose the height you want, then adjust the spacing or add a plant price to estimate the full project cost.</p>
+
+          <div class="ebhc5-form">
+            <div class="ebhc5-top-row">
+              <span class="ebhc5-label">Units</span>
+              <div class="ebhc5-unit-toggle" aria-label="Unit selector">
+                <button type="button" class="active" data-eb-unit="m">Metres</button>
+                <button type="button" data-eb-unit="ft">Feet</button>
+              </div>
+            </div>
+
+            <div class="ebhc5-field">
+              <div class="ebhc5-label-row">
+                <label for="ebhc5-length">Hedge length</label>
+                <span class="ebhc5-chip">Max 1000m</span>
+              </div>
+              <div class="ebhc5-input-row">
+                <input id="ebhc5-length" class="ebhc5-length" type="number" inputmode="decimal" min="0.1" max="1000" step="0.1" value="10">
+                <span class="ebhc5-unit ebhc5-unit-label">m</span>
+              </div>
+            </div>
+
+            <div class="ebhc5-field">
+              <div class="ebhc5-label-row">
+                <label for="ebhc5-height">Desired hedge height</label>
+                <span class="ebhc5-chip">Max 10m</span>
+              </div>
+              <div class="ebhc5-range-row">
+                <input id="ebhc5-height" class="ebhc5-height" type="range" min="0.3" max="10" step="0.1" value="1.8">
+                <div class="ebhc5-input-row">
+                  <input id="ebhc5-height-num" class="ebhc5-height-num" type="number" inputmode="decimal" min="0.3" max="10" step="0.1" value="1.8">
+                  <span class="ebhc5-unit ebhc5-unit-label">m</span>
+                </div>
+              </div>
+              <div class="ebhc5-hint">The spacing recommendation updates as the target height changes.</div>
+            </div>
+
+            <div class="ebhc5-field">
+              <div class="ebhc5-label-row">
+                <label for="ebhc5-spacing">Spacing between plants</label>
+                <button type="button" class="ebhc5-btn-small ebhc5-reset-spacing">Use recommended</button>
+              </div>
+              <div class="ebhc5-input-row">
+                <input id="ebhc5-spacing" class="ebhc5-spacing" type="number" inputmode="decimal" min="0.1" max="20" step="0.05">
+                <span class="ebhc5-unit ebhc5-unit-label">m</span>
+              </div>
+              <div class="ebhc5-hint ebhc5-spacing-hint">Recommended spacing is based on your hedge height, but you can edit it.</div>
+            </div>
+
+            <div class="ebhc5-field">
+              <div class="ebhc5-label-row">
+                <label for="ebhc5-price">Price per plant <span style="color:var(--muted);font-weight:700;">(optional)</span></label>
+                <span class="ebhc5-chip">Max $1000</span>
+              </div>
+              <div class="ebhc5-input-row">
+                <span class="ebhc5-prefix">$</span>
+                <input id="ebhc5-price" class="ebhc5-price" type="number" inputmode="decimal" min="0" max="1000" step="0.01" placeholder="14.95">
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <aside class="ebhc5-results" aria-live="polite">
+          <div class="ebhc5-result-grid">
+            <div class="ebhc5-card primary">
+              <div class="ebhc5-result-title">Plants needed</div>
+              <div class="ebhc5-result-value ebhc5-plants-out">—</div>
+              <div class="ebhc5-result-sub ebhc5-plant-sub">Based on your spacing</div>
+            </div>
+
+            <div class="ebhc5-mini-grid">
+              <div class="ebhc5-card">
+                <div class="ebhc5-result-title">Spacing</div>
+                <div class="ebhc5-result-value small ebhc5-spacing-out">—</div>
+                <div class="ebhc5-result-sub ebhc5-spacing-mode">Recommended</div>
+              </div>
+
+              <div class="ebhc5-card">
+                <div class="ebhc5-result-title">Estimated total</div>
+                <div class="ebhc5-result-value small ebhc5-total-out">—</div>
+                <div class="ebhc5-result-sub">Shown when price is entered</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="ebhc5-visual">
+            <svg viewBox="0 0 860 300" role="img" aria-label="Hedge spacing visual preview">
+              <defs>
+                <linearGradient id="ebhc5-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#143523"></stop><stop offset="1" stop-color="#08150f"></stop></linearGradient>
+              </defs>
+              <rect width="860" height="300" fill="url(#ebhc5-sky)"></rect>
+              <circle cx="92" cy="58" r="38" fill="#ffd166" opacity=".92"></circle>
+              <path d="M0 218 C130 190 230 222 360 198 C520 169 628 204 860 174 L860 300 L0 300 Z" fill="#0c2517"></path>
+              <path d="M0 248 C190 220 300 252 460 232 C610 214 732 235 860 210 L860 300 L0 300 Z" fill="#081b11"></path>
+              <g class="ebhc5-row"></g>
+              <line x1="54" x2="806" y1="260" y2="260" stroke="rgba(255,255,255,.22)" stroke-width="2"></line>
+              <g class="ebhc5-ticks"></g>
+              <text x="54" y="286" fill="#b5c9bb" font-size="13" font-weight="700" class="ebhc5-viz-label">Preview</text>
+            </svg>
+          </div>
+
+          <div class="ebhc5-tip"><strong>Spacing tip:</strong> —</div>
+
+          <div class="ebhc5-actions">
+            <button type="button" class="ebhc5-btn ebhc5-copy">Copy result</button>
+            <button type="button" class="ebhc5-btn secondary ebhc5-reset">Reset</button>
+          </div>
+        </aside>
+      </div>
+
+      <div class="ebhc5-disclaimer">This calculator gives a practical estimate for planning and quoting. Final spacing can vary by species, mature width, pruning style, pot size, and how quickly the customer wants the hedge to fill in.</div>
+    </div>
+  </div>
+
+  <script>
+    (function(){
+      function start(){
+        var root=document.getElementById('eb-hedge-calculator-v5');
+        if(!root || root.getAttribute('data-ready')==='yes') return;
+        root.setAttribute('data-ready','yes');
+
+        function one(s){return root.querySelector(s);}
+        function all(s){return Array.prototype.slice.call(root.querySelectorAll(s));}
+        function num(v,f){var n=parseFloat(v);return isNaN(n)?f:n;}
+        function clamp(v,min,max){return Math.min(Math.max(v,min),max);}
+        function setText(el,t){if(el) el.textContent=t;}
+        function clear(el){while(el && el.firstChild) el.removeChild(el.firstChild);}
+
+        var el={
+          unitButtons:all('[data-eb-unit]'), unitLabels:all('.ebhc5-unit-label'),
+          length:one('.ebhc5-length'), height:one('.ebhc5-height'), heightNum:one('.ebhc5-height-num'), spacing:one('.ebhc5-spacing'), price:one('.ebhc5-price'),
+          resetSpacing:one('.ebhc5-reset-spacing'), plantsOut:one('.ebhc5-plants-out'), plantSub:one('.ebhc5-plant-sub'), spacingOut:one('.ebhc5-spacing-out'), spacingMode:one('.ebhc5-spacing-mode'), totalOut:one('.ebhc5-total-out'), spacingHint:one('.ebhc5-spacing-hint'), tip:one('.ebhc5-tip'),
+          row:one('.ebhc5-row'), ticks:one('.ebhc5-ticks'), vizLabel:one('.ebhc5-viz-label'), copy:one('.ebhc5-copy'), reset:one('.ebhc5-reset')
+        };
+        if(!el.length || !el.height || !el.heightNum || !el.spacing) return;
+
+        var FT=0.3048;
+        var SVG='http://www.w3.org/2000/svg';
+        var state={unit:'m',lengthM:10,heightM:1.8,spacingM:0.612,spacingRecommended:true,price:null};
+
+        function toUI(m){return state.unit==='m'?m:m/FT;}
+        function toM(v){return state.unit==='m'?v:v*FT;}
+        function label(){return state.unit==='m'?'m':'ft';}
+        function round(v,d){d=d||2;return Number(v.toFixed(d));}
+        function fmt(m){return round(toUI(m),2)+' '+label();}
+        function cash(v){return new Intl.NumberFormat('en-AU',{style:'currency',currency:'AUD'}).format(v);}
+        function recSpacing(h){
+          var mult=0.33;
+          if(h<0.6) mult=0.28;
+          else if(h<1.2) mult=0.31;
+          else if(h<2.2) mult=0.34;
+          else mult=0.37;
+          return clamp(Math.max(0.15,h*mult),0.1,20);
+        }
+        function count(){return Math.max(1,Math.ceil(Math.max(0.1,state.lengthM)/Math.max(0.1,state.spacingM))+1);}
+
+        function applyUnits(){
+          var i;
+          for(i=0;i<el.unitLabels.length;i++) el.unitLabels[i].textContent=label();
+          el.length.min=round(toUI(0.1),4); el.length.max=round(toUI(1000),2); el.length.step=round(toUI(0.1),4);
+          el.height.min=round(toUI(0.3),4); el.height.max=round(toUI(10),2); el.height.step=round(toUI(0.1),4);
+          el.heightNum.min=el.height.min; el.heightNum.max=el.height.max; el.heightNum.step=el.height.step;
+          el.spacing.min=round(toUI(0.1),4); el.spacing.max=round(toUI(20),2); el.spacing.step=round(toUI(0.05),4);
+          el.price.min=0; el.price.max=1000; el.price.step=0.01;
+        }
+
+        function renderInputs(){
+          el.length.value=round(toUI(state.lengthM),2);
+          el.height.value=round(toUI(state.heightM),2);
+          el.heightNum.value=round(toUI(state.heightM),2);
+          el.spacing.value=round(toUI(state.spacingM),2);
+        }
+
+        function setUnit(u){
+          if(u!=='m' && u!=='ft') return;
+          state.unit=u;
+          for(var i=0;i<el.unitButtons.length;i++){
+            var active=el.unitButtons[i].getAttribute('data-eb-unit')===u;
+            el.unitButtons[i].className=active?'active':'';
+            el.unitButtons[i].setAttribute('aria-pressed',active?'true':'false');
+          }
+          applyUnits();
+          renderInputs();
+          update();
+        }
+
+        function svg(type,attrs){
+          var node=document.createElementNS(SVG,type);
+          for(var k in attrs){if(Object.prototype.hasOwnProperty.call(attrs,k)) node.setAttribute(k,attrs[k]);}
+          return node;
+        }
+
+        function plant(x,y,scale,i){
+          var g=svg('g',{transform:'translate('+x+' '+y+') scale('+scale+')'});
+          g.appendChild(svg('path',{d:'M -2 28 C -1 8 1 -3 2 -22',stroke:'#8d6234','stroke-width':'5','stroke-linecap':'round',fill:'none'}));
+          var blobs=[[-14,-14,17,'#66c887'],[0,-26,20,'#b7f0c8'],[16,-13,17,'#72d497'],[-5,-4,22,'#66c887'],[10,-1,16,'#b7f0c8']];
+          for(var b=0;b<blobs.length;b++){
+            g.appendChild(svg('circle',{cx:blobs[b][0],cy:blobs[b][1],r:blobs[b][2],fill:blobs[b][3],opacity:b%2?'.86':'.96'}));
+          }
+          var t=svg('text',{x:'0',y:'54','text-anchor':'middle',fill:'rgba(243,251,245,.68)','font-size':'11','font-weight':'800'});
+          t.textContent=i;
+          g.appendChild(t);
+          return g;
+        }
+
+        function draw(){
+          clear(el.row); clear(el.ticks);
+          var lengthM=Math.max(0.1,state.lengthM), spacingM=Math.max(0.1,state.spacingM), total=count();
+          var x1=70,x2=790,span=x2-x1,px=span/lengthM,vis=Math.min(36,Math.max(1,Math.floor(lengthM/spacingM)+1));
+          var tick=state.unit==='m'?1:3*FT;
+          for(var m=0;m<=lengthM+0.0001;m+=tick){
+            var tx=x1+m*px;
+            if(tx>x2) break;
+            el.ticks.appendChild(svg('line',{x1:tx,x2:tx,y1:253,y2:267,stroke:'rgba(255,255,255,.22)','stroke-width':'2'}));
+          }
+          for(var i=0;i<vis;i++){
+            var pm=i*spacingM;
+            var x=Math.min(x2,x1+pm*px);
+            el.row.appendChild(plant(x,205+(i%2)*5,Math.max(.72,Math.min(1.08,state.heightM/1.8)),i+1));
+            if(x>=x2) break;
+          }
+          setText(el.vizLabel,total>36?'Preview capped for display • '+total+' plants total':'Preview • '+total+' plants total');
+        }
+
+        function tip(){
+          var r=recSpacing(state.heightM), s=state.spacingM;
+          var status='This is a balanced spacing for a good-looking hedge without overplanting.';
+          if(s<r*.85) status='This is on the tighter side, which helps the hedge knit together faster but uses more plants.';
+          else if(s>r*1.2) status='This is a wider spacing, which saves on plants but may take longer to fill in.';
+          var ht='For privacy-style hedges, balanced spacing plus regular tip pruning helps fill gaps.';
+          if(state.heightM<.6) ht='For low borders, keep spacing fairly tight and tip-prune early for a crisp, full edge.';
+          else if(state.heightM<1.2) ht='For knee-height hedges, closer spacing usually gives a denser finish sooner.';
+          else if(state.heightM>=2.2) ht='For tall screens or windbreaks, avoid spacing too wide unless the plant naturally grows broad and dense.';
+          el.tip.innerHTML='<strong>Spacing tip:</strong> '+status+' '+ht;
+        }
+
+        function update(){
+          var c=count(), total=state.price===null?null:c*state.price, r=recSpacing(state.heightM);
+          setText(el.plantsOut,c);
+          setText(el.plantSub,'For '+fmt(state.lengthM)+' of hedge at '+fmt(state.spacingM)+' spacing');
+          setText(el.spacingOut,fmt(state.spacingM));
+          setText(el.spacingMode,state.spacingRecommended?'Recommended: '+fmt(r):'Custom spacing • recommended '+fmt(r));
+          setText(el.spacingHint,'Recommended spacing for this height is '+fmt(r)+'. You can still enter your own spacing.');
+          setText(el.totalOut,total===null?'—':cash(total));
+          tip();
+          draw();
+        }
+
+        function toast(msg){
+          var old=document.querySelector('.ebhc5-toast');
+          if(old&&old.parentNode) old.parentNode.removeChild(old);
+          var n=document.createElement('div');
+          n.className='ebhc5-toast';
+          n.textContent=msg;
+          document.body.appendChild(n);
+          setTimeout(function(){if(n&&n.parentNode)n.parentNode.removeChild(n);},1800);
+        }
+
+        el.length.addEventListener('input',function(){
+          state.lengthM=clamp(toM(num(el.length.value,0.1)),0.1,1000);
+          el.length.value=round(toUI(state.lengthM),2);
+          update();
+        });
+
+        el.height.addEventListener('input',function(){
+          state.heightM=clamp(toM(num(el.height.value,0.3)),0.3,10);
+          if(state.spacingRecommended) state.spacingM=recSpacing(state.heightM);
+          renderInputs();
+          update();
+        });
+
+        el.heightNum.addEventListener('input',function(){
+          state.heightM=clamp(toM(num(el.heightNum.value,0.3)),0.3,10);
+          if(state.spacingRecommended) state.spacingM=recSpacing(state.heightM);
+          renderInputs();
+          update();
+        });
+
+        el.spacing.addEventListener('input',function(){
+          state.spacingM=clamp(toM(num(el.spacing.value,0.1)),0.1,20);
+          el.spacing.value=round(toUI(state.spacingM),2);
+          state.spacingRecommended=Math.abs(state.spacingM-recSpacing(state.heightM))<0.01;
+          update();
+        });
+
+        el.price.addEventListener('input',function(){
+          var p=parseFloat(el.price.value);
+          state.price=isNaN(p)?null:clamp(p,0,1000);
+          if(state.price!==null) el.price.value=round(state.price,2);
+          update();
+        });
+
+        el.resetSpacing.addEventListener('click',function(e){
+          e.preventDefault();
+          state.spacingM=recSpacing(state.heightM);
+          state.spacingRecommended=true;
+          renderInputs();
+          update();
+          return false;
+        });
+
+        el.reset.addEventListener('click',function(e){
+          e.preventDefault();
+          state.unit='m';
+          state.lengthM=10;
+          state.heightM=1.8;
+          state.spacingM=recSpacing(1.8);
+          state.spacingRecommended=true;
+          state.price=null;
+          el.price.value='';
+          setUnit('m');
+          return false;
+        });
+
+        el.copy.addEventListener('click',function(e){
+          e.preventDefault();
+          var c=count();
+          var text='Hedge spacing estimate
+Hedge length: '+fmt(state.lengthM)+'
+Desired hedge height: '+fmt(state.heightM)+'
+Spacing between plants: '+fmt(state.spacingM)+'
+Plants needed: '+c+'
+Price per plant: '+(state.price===null?'—':cash(state.price))+'
+Estimated total: '+(state.price===null?'—':cash(c*state.price));
+          if(navigator.clipboard&&navigator.clipboard.writeText){
+            navigator.clipboard.writeText(text).then(function(){toast('Result copied');}).catch(function(){toast('Copy not available');});
+          } else {
+            toast('Copy not available');
+          }
+          return false;
+        });
+
+        for(var i=0;i<el.unitButtons.length;i++){
+          el.unitButtons[i].addEventListener('click',function(e){
+            e.preventDefault();
+            setUnit(this.getAttribute('data-eb-unit'));
+            return false;
+          });
+        }
+
+        state.spacingM=recSpacing(state.heightM);
+        applyUnits();
+        renderInputs();
+        update();
+      }
+
+      if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start);
+      else start();
+    })();
+  </script>
+</div>
